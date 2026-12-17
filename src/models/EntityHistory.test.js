@@ -1,6 +1,7 @@
 import EntityHistory from './EntityHistory';
 import L from 'leaflet';
 import TimelineEntry from './TimelineEntry';
+import ColorGradient from '../util/ColorGradient';
 import { describe, expect, it, jest, beforeEach } from '@jest/globals';
 
 describe('EntityHistory', () => {
@@ -243,6 +244,103 @@ describe('EntityHistory', () => {
 
       const expected = `Test Entity ${ts.toLocaleString(undefined, { timeZone: 'America/New_York' })}`;
       expect(history.dots[0].getTooltip().getContent()).toBe(expected);
+    });
+  });
+
+  describe('update with a colour gradient', () => {
+    const gradient = ColorGradient.fromConfig(['#000000', '#ffffff']);
+    const windowStart = new Date('2026-12-14T00:00:00Z');
+    const windowEnd = new Date('2026-12-14T10:00:00Z');
+    const hoursAfterStart = (hours) => new Date(windowStart.getTime() + hours * 3600 * 1000);
+    const entryAtHour = (hours, index = hours) => new TimelineEntry(hoursAfterStart(hours), 'entity-1', 'entity-1', { a: { latitude: 50 + index / 100, longitude: index / 100 } });
+    const makeHistory = (options = {}, gradualOpacity = 0, showDots = true, showLines = true) => new EntityHistory(
+      'entity-1', 'Test Entity', 'red', gradualOpacity, showDots, showLines, undefined,
+      { gradient, by: 'time', steps: 10, windowStart, windowEnd, ...options },
+    );
+
+    it('ignores gradient options without a gradient', () => {
+      const history = new EntityHistory('entity-1', 'Test Entity', 'red', 0, true, true, undefined, { gradient: null, by: 'time', steps: 10 });
+      expect(history.gradientOptions).toBeUndefined();
+    });
+
+    it('colours dots by their time within the window', () => {
+      const history = makeHistory();
+      [0, 5, 10].forEach((hours) => history.react(entryAtHour(hours)));
+
+      history.update();
+
+      expect(history.dots).toHaveLength(2);
+      expect(history.dots[0].options.color).toBe(gradient.colorAt(0));
+      expect(history.dots[1].options.color).toBe(gradient.colorAt(0.5));
+      expect(history.dots[0].options.color).not.toBe('red');
+    });
+
+    it('cuts lines by time, one polyline per step that has points, sharing vertices', () => {
+      const history = makeHistory({}, 0, false, true);
+      // Steps of one hour: points in hours 0, 1, 2 and 8, 9; hours 3–7 are empty.
+      [0, 0.5, 1.5, 2.5, 8.5, 9.5].forEach((hours, index) => history.react(entryAtHour(hours, index)));
+
+      const created = history.update();
+
+      expect(created).toHaveLength(4);
+      expect(history.lines.filter(Boolean)).toHaveLength(4);
+      expect(history.lines[3]).toBeUndefined();
+      // The segment from hour 2.5 to hour 8.5 starts in step 2 and belongs to it.
+      expect(history.lines[2].getLatLngs()).toHaveLength(2);
+      expect(history.lines[2].getLatLngs()[1]).toEqual(L.latLng(history.entries[4].latitude, history.entries[4].longitude));
+      // The last point starts no segment, so step 9 stays empty.
+      expect(history.lines[9]).toBeUndefined();
+      expect(history.lines[0].options.color).toBe(gradient.colorAt(0.05));
+      expect(history.lines[8].options.color).toBe(gradient.colorAt(0.85));
+      const drawn = history.lines.filter(Boolean);
+      drawn.slice(1).forEach((line, index) => {
+        expect(line.getLatLngs()[0]).toEqual(drawn[index].getLatLngs().at(-1));
+      });
+      expect(drawn.reduce((total, line) => total + line.getLatLngs().length - 1, 0)).toBe(5);
+    });
+
+    it('treats a missing window end as now', () => {
+      jest.useFakeTimers().setSystemTime(hoursAfterStart(20));
+      try {
+        const history = makeHistory({ windowEnd: null });
+        [0, 10, 11].forEach((hours) => history.react(entryAtHour(hours)));
+        history.update();
+        expect(history.dots[1].options.color).toBe(gradient.colorAt(0.5));
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('uses the entry order when by is index', () => {
+      const history = makeHistory({ by: 'index' });
+      [0, 0.1, 0.2, 9].forEach((hours) => history.react(entryAtHour(hours)));
+      history.update();
+      expect(history.dots[1].options.color).toBe(gradient.colorAt(0.33));
+      expect(history.dots[2].options.color).toBe(gradient.colorAt(0.67));
+    });
+
+    it('applies gradual opacity along the same positions', () => {
+      const history = makeHistory({}, 0.6);
+      [0, 5, 10].forEach((hours) => history.react(entryAtHour(hours)));
+      history.update();
+      expect(history.dots[0].options.opacity).toBeCloseTo(0.4);
+      expect(history.dots[1].options.opacity).toBeCloseTo(0.7);
+      expect(history.lines[0].options.opacity).toBeCloseTo(0.4);
+      expect(history.lines[5].options.opacity).toBeCloseTo(0.4 + 0.6 * 5 / 9);
+    });
+
+    it('updates layers in place and moves points between steps', () => {
+      const history = makeHistory({}, 0, false, true);
+      [0.5, 1.5].forEach((hours, index) => history.react(entryAtHour(hours, index)));
+      expect(history.update()).toHaveLength(1);
+      const firstLine = history.lines[0];
+
+      history.react(entryAtHour(2.5, 2));
+      const created = history.update();
+
+      expect(created).toHaveLength(1);
+      expect(history.lines[0]).toBe(firstLine);
+      expect(history.lines[1].getLatLngs()).toHaveLength(2);
     });
   });
 });

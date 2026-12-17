@@ -5,6 +5,7 @@ import HaHistoryService from '../services/HaHistoryService';
 import HaDateRangeService from '../services/HaDateRangeService';
 import HaLinkedEntityService from '../services/HaLinkedEntityService';
 import HaMapUtilities from '../util/HaMapUtilities';
+import ColorGradient from '../util/ColorGradient';
 import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
 jest.mock('../util/Logger');
@@ -149,6 +150,31 @@ describe('EntityHistoryManager', () => {
       entityHistoryManager.subscribeHistory(new Date(), new Date());
       expect(spySubscribe).toHaveBeenCalledWith(entity.id, expect.any(Date), expect.any(Date), expect.any(Function), undefined);
       spySubscribe.mockRestore();
+    });
+
+    it('should create EntityHistory without gradient options when no gradient is configured', () => {
+      entityHistoryManager.subscribeHistory(new Date(), null);
+      expect(entityHistoryManager.history.gradientOptions).toBeUndefined();
+    });
+
+    it('should pass the gradient and the history window to EntityHistory', () => {
+      const gradient = ColorGradient.fromConfig(['#a083af', '#1bbb20']);
+      Object.assign(entityHistoryManager.entity.config, {
+        historyLineGradient: gradient,
+        historyGradientBy: 'time',
+        historyGradientSteps: 12,
+      });
+      const start = new Date('2026-12-14T10:00:00Z');
+
+      entityHistoryManager.subscribeHistory(start, null);
+
+      expect(entityHistoryManager.history.gradientOptions).toEqual({
+        gradient,
+        by: 'time',
+        steps: 12,
+        windowStart: start,
+        windowEnd: null,
+      });
     });
 
     it('should not call historyService when history is not configured', () => {
