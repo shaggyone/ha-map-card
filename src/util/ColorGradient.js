@@ -130,13 +130,19 @@ export default class ColorGradient {
     return `rgba(${rgb.join(", ")}, ${Math.round(alpha * 1000) / 1000})`;
   }
 
-  /** @param {number} channel 0–255 @returns {number} linear 0–1 */
+  /**
+   * @param {number} channel 0–255
+   * @returns {number} linear 0–1
+   */
   static toLinear(channel) {
     const scaled = channel / 255;
     return scaled <= 0.04045 ? scaled / 12.92 : Math.pow((scaled + 0.055) / 1.055, 2.4);
   }
 
-  /** @param {number} linear 0–1 @returns {number} channel 0–255 */
+  /**
+   * @param {number} linear 0–1
+   * @returns {number} channel 0–255
+   */
   static fromLinear(linear) {
     const clamped = Math.min(1, Math.max(0, linear));
     const scaled = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;

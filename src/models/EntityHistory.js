@@ -11,8 +11,8 @@ const DOT_COLOR_LEVELS = 100;
 
 /**
  * @typedef {object} GradientOptions
- * @property {import('../util/ColorGradient').default} gradient
- * @property {"time"|"index"} by
+ * @property {import('../util/ColorGradient').default} gradient colours along the path
+ * @property {"time"|"index"} by what places a point along the gradient
  * @property {number} steps polylines the trail is cut into
  * @property {Date|null} [windowStart] start of the history window
  * @property {Date|null} [windowEnd] end of the history window, null for now
