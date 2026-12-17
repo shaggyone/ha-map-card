@@ -3,6 +3,11 @@ import Logger from "../util/Logger.js";
 import BadgeConfig from "./BadgeConfig.js";
 import CircleConfig from "./CircleConfig.js";
 import GeoJsonConfig from "./GeoJsonConfig.js";
+import ColorGradient from "../util/ColorGradient.js";
+
+const DEFAULT_GRADIENT_STEPS = 24;
+const MIN_GRADIENT_STEPS = 2;
+const MAX_GRADIENT_STEPS = 100;
 
 export default class EntityConfig {
   /** @type {string} */
@@ -33,6 +38,12 @@ export default class EntityConfig {
 
   /** @type {string} */
   historyLineColor;
+  /** @type {ColorGradient|null} */
+  historyLineGradient;
+  /** @type {"time"|"index"} */
+  historyGradientBy;
+  /** @type {number} */
+  historyGradientSteps;
   /** @type {boolean} */
   historyShowDots;
   /** @type {boolean} */
@@ -124,6 +135,9 @@ export default class EntityConfig {
     }
 
     this.historyLineColor = config.history_line_color ?? this.color;
+    this.historyLineGradient = ColorGradient.fromConfig(config.history_line_gradient);
+    this.historyGradientBy = EntityConfig.parseGradientBy(config.history_gradient_by);
+    this.historyGradientSteps = EntityConfig.parseGradientSteps(config.history_gradient_steps);
     this.historyShowDots = config.history_show_dots ?? true;
     this.historyShowLines = config.history_show_lines ?? true;
     this.fixedX = config.fixed_x;
@@ -202,6 +216,35 @@ export default class EntityConfig {
     }
 
     throw Error(`Unknown tap action "${tap_action.action}". Ensure action on tap_action is set.`);
+  }
+
+  /**
+   * @param {*} value `history_gradient_by`
+   * @returns {"time"|"index"}
+   */
+  static parseGradientBy(value) {
+    if (value === undefined || value === null || value === "time") return "time";
+    if (value === "index") return "index";
+    Logger.warn(`[EntityConfig] Unknown history_gradient_by "${value}", using "time"`);
+    return "time";
+  }
+
+  /**
+   * @param {*} value `history_gradient_steps`
+   * @returns {number} whole number of steps within the allowed range
+   */
+  static parseGradientSteps(value) {
+    if (value === undefined || value === null) return DEFAULT_GRADIENT_STEPS;
+    const steps = Math.round(Number(value));
+    if (isNaN(steps)) {
+      Logger.warn(`[EntityConfig] history_gradient_steps "${value}" is not a number, using ${DEFAULT_GRADIENT_STEPS}`);
+      return DEFAULT_GRADIENT_STEPS;
+    }
+    const clamped = Math.min(MAX_GRADIENT_STEPS, Math.max(MIN_GRADIENT_STEPS, steps));
+    if (clamped !== steps) {
+      Logger.warn(`[EntityConfig] history_gradient_steps ${value} is outside ${MIN_GRADIENT_STEPS}–${MAX_GRADIENT_STEPS}, using ${clamped}`);
+    }
+    return clamped;
   }
 
   get hasHistory() {

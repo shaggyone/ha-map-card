@@ -1,5 +1,7 @@
 import EntityConfig from "./EntityConfig";
-import { describe, expect, it } from "@jest/globals";
+import ColorGradient from "../util/ColorGradient";
+import Logger from "../util/Logger";
+import { describe, expect, it, jest, afterEach } from "@jest/globals";
 
 describe("EntityConfig", () => {
 
@@ -7,6 +9,59 @@ describe("EntityConfig", () => {
     historyStart: null,
     historyEnd: null
   };
+
+  describe("history gradient", () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it("has no gradient and default options when not configured", () => {
+      const entityConfig = new EntityConfig({ entity: "device_tracker.mom" }, defaults);
+      expect(entityConfig.historyLineGradient).toBeNull();
+      expect(entityConfig.historyGradientBy).toBe("time");
+      expect(entityConfig.historyGradientSteps).toBe(24);
+    });
+
+    it("parses history_line_gradient, history_gradient_by and history_gradient_steps", () => {
+      const entityConfig = new EntityConfig({
+        entity: "device_tracker.mom",
+        history_line_gradient: [{ color: "#a083af", at: 0 }, { color: "#1bbb20", at: 1 }],
+        history_gradient_by: "index",
+        history_gradient_steps: 10,
+      }, defaults);
+      expect(entityConfig.historyLineGradient).toBeInstanceOf(ColorGradient);
+      expect(entityConfig.historyGradientBy).toBe("index");
+      expect(entityConfig.historyGradientSteps).toBe(10);
+    });
+
+    it("keeps history_line_color as the fallback for an invalid gradient", () => {
+      jest.spyOn(Logger, "warn").mockImplementation(() => {});
+      const entityConfig = new EntityConfig({
+        entity: "device_tracker.mom",
+        history_line_color: "#123456",
+        history_line_gradient: ["#ff0000"],
+      }, defaults);
+      expect(entityConfig.historyLineGradient).toBeNull();
+      expect(entityConfig.historyLineColor).toBe("#123456");
+    });
+
+    it("falls back to time for an unknown history_gradient_by", () => {
+      const warn = jest.spyOn(Logger, "warn").mockImplementation(() => {});
+      expect(EntityConfig.parseGradientBy("distance")).toBe("time");
+      expect(warn).toHaveBeenCalled();
+    });
+
+    it.each([
+      [1, 2],
+      [500, 100],
+      ["12", 12],
+      [7.6, 8],
+      ["many", 24],
+    ])("turns history_gradient_steps %p into %p", (value, expected) => {
+      jest.spyOn(Logger, "warn").mockImplementation(() => {});
+      expect(EntityConfig.parseGradientSteps(value)).toBe(expected);
+    });
+  });
 
   describe("pillCalloutMinZoom", () => {
     it("defaults to 15", () => {
