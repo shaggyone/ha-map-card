@@ -192,6 +192,9 @@ Either the name of the `entity` or:
 | `history_start`        |                                       | Will inherit from map config if not set. <br/>Date: `2022-03-01T12:00:00Z` <br/>Time code: `5 hours ago` <br/>Entity: `input_number.example_number`  <br/>See [History options](#history-options) for full details. |
 | `history_end`          | `now`                                 | Will inherit from map config if not set. <br/>Date: `2022-03-01T12:00:00Z` <br/>Time code: `5 hours ago` <br/>Entity: `input_number.example_number`  <br/>See [History options](#history-options) for full details. |
 | `history_line_color`   | Random Color                          | Can defined as `red`, `rgb(255,0,0)`, `rgba(255,0,0,0.1)`, `#ff0000`, `var(--red-color)`      |
+| `history_line_gradient` |                                      | Colour the path and its dots by age instead of `history_line_color`. A list of colours spread evenly from the oldest to the newest end, or a list of `{color, at}` stops with `at` from `0` (`history_start`) to `1` (`history_end` or now). Colours: `#rgb`, `#rrggbb`, `rgb()`, `rgba()`. Blended in OKLab. See [History gradient](#history-gradient). |
+| `history_gradient_by`  | `time`                                | `time`: position along the gradient follows the point's time within the history window. `index`: follows the point's order, like `gradual_opacity`. |
+| `history_gradient_steps` | 24                                  | Number of colour steps (polylines) the path is cut into, from 2 to 100. Dots get their own colour. |
 | `history_show_lines`   | true                                  | Show the path                                                                                 |
 | `history_show_dots`    | true                                  | Show little dots on the path                                                                  |
 | `fixed_x`              |                                       | Display a fixed marker, this will ignore the latitude/longitude attributes                    |
@@ -210,6 +213,37 @@ Either the name of the `entity` or:
 | `ignore_if_unavailable` | false                                | When `true`, silently skip this entity if it is missing or unavailable instead of displaying a warning on the map. |
 | `circle`               |                                       | Display a circle around the marker. <br/>More details [Circle options](#circle-options) |
 | `geojson`              |                                       | Display GeoJSON data from an entity attribute. <br/>More details [GeoJSON options](#geojson-options) |
+
+### History gradient
+
+Shows how old each part of a path is with one entry per entity, instead of
+several entries with different `history_start`/`history_end` windows:
+
+```yaml
+type: custom:map-card
+entities:
+  - entity: device_tracker.phone
+    history_start: 72 hours ago
+    history_line_gradient:
+      - color: "#a083af"   # 72 hours ago
+        at: 0
+      - color: "#4b5ac5"
+        at: 0.45
+      - color: "#1fa8d6"
+        at: 0.8
+      - color: "#1bbb20"   # now
+        at: 1
+```
+
+The short form spreads the colours evenly:
+
+```yaml
+history_line_gradient: ["#a083af", "#1fa8d6", "#1bbb20"]
+```
+
+An invalid gradient logs a warning and the path falls back to
+`history_line_color`. `gradual_opacity` still applies, along the same
+positions.
 
 ### Place pill (`display: pill`)
 
